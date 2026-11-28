@@ -1,4 +1,4 @@
-export type ResizeMode = 'none' | 'percent' | 'fit' | 'exact';
+export type ResizeMode = 'none' | 'percent' | 'fit' | 'exact' | 'crop';
 export type ImageFormat = 'auto' | 'jpeg' | 'png' | 'webp';
 export type PdfMethod = 'auto' | 'keepText' | 'flatten';
 

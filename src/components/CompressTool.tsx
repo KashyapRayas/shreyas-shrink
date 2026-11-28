@@ -150,7 +150,12 @@ export function CompressTool() {
         <SizePicker value={opts.targetBytes} onChange={(targetBytes) => setOpts({ ...opts, targetBytes })} />
       </div>
 
-      <OptionsPanel value={opts} onChange={setOpts} />
+      <OptionsPanel
+        value={opts}
+        onChange={setOpts}
+        photos={items.filter(canCrop).map((it) => ({ id: it.id, name: it.file.name, thumb: it.thumb, focus: it.focus }))}
+        onCrop={busy ? undefined : setCropId}
+      />
 
       {cropping && (
         <CropDialog

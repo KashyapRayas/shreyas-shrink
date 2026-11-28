@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Crop, Image as ImageIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { defaultOptions, type Options, type ResizeMode } from '../lib/types';
 import { Segmented, Switch } from './ui';
@@ -7,10 +7,8 @@ function summary(o: Options): string {
   const parts: string[] = [];
   if (o.resize.mode === 'percent') parts.push(`${o.resize.percent}%`);
   if (o.resize.mode === 'fit') parts.push(`max ${o.resize.width ?? '–'}×${o.resize.height ?? '–'}`);
-  if (o.resize.mode === 'exact') {
-    const r = o.resize;
-    parts.push(`${r.width ?? 'auto'}×${r.height ?? 'auto'}${!r.keepRatio && r.width && r.height ? ' crop' : ''}`);
-  }
+  if (o.resize.mode === 'exact') parts.push(`${o.resize.width ?? 'auto'}×${o.resize.height ?? 'auto'}`);
+  if (o.resize.mode === 'crop') parts.push(`crop ${o.resize.width ?? '–'}×${o.resize.height ?? '–'}`);
   if (o.imageFormat !== 'auto') parts.push(o.imageFormat.toUpperCase());
   if (o.pdfMethod === 'keepText') parts.push('keep PDF text');
   if (o.pdfMethod === 'flatten') parts.push('smallest PDF');
@@ -28,7 +26,61 @@ export function Setting({ name, children, inline }: { name: string; children: Re
   );
 }
 
-export function OptionsPanel({ value, onChange }: { value: Options; onChange: (o: Options) => void }) {
+export interface CropPhoto {
+  id: string;
+  name: string;
+  thumb?: string;
+  focus?: { x: number; y: number };
+}
+
+/** Each photo shown at the crop shape, so she can see what will stay and tap to change it. */
+function CropPhotos({ photos, size, onCrop }: { photos: CropPhoto[]; size: [number, number]; onCrop: (id: string) => void }) {
+  if (photos.length === 0) return <span className="muted">Add photos above, then pick what stays in each one here.</span>;
+  const ratio = size[0] / size[1];
+  const h = 72;
+  const w = Math.round(Math.min(132, Math.max(48, h * ratio)));
+  return (
+    <div className="crop-photos">
+      <div className="crop-photos-title">Pick what stays</div>
+      <ul>
+        {photos.map((p) => (
+          <li key={p.id}>
+            <button type="button" className="crop-photo" onClick={() => onCrop(p.id)} title={`Adjust crop for ${p.name}`}>
+              <span className="crop-photo-img" style={{ width: w, height: Math.round(w / ratio) }}>
+                {p.thumb ? (
+                  <img
+                    src={p.thumb}
+                    alt=""
+                    style={{ objectPosition: `${(p.focus?.x ?? 0.5) * 100}% ${(p.focus?.y ?? 0.5) * 100}%` }}
+                  />
+                ) : (
+                  <ImageIcon size={18} />
+                )}
+              </span>
+              <span className="crop-photo-name">{p.name}</span>
+              <span className="crop-photo-action">
+                <Crop size={12} /> Adjust
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function OptionsPanel({
+  value,
+  onChange,
+  photos = [],
+  onCrop,
+}: {
+  value: Options;
+  onChange: (o: Options) => void;
+  /** photos in the list, for the crop picker */
+  photos?: CropPhoto[];
+  onCrop?: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<Options>) => onChange({ ...value, ...patch });
   const setResize = (patch: Partial<Options['resize']>) => set({ resize: { ...value.resize, ...patch } });
@@ -66,6 +118,7 @@ export function OptionsPanel({ value, onChange }: { value: Options; onChange: (o
                 { value: 'percent', label: 'Percent' },
                 { value: 'fit', label: 'Max width/height' },
                 { value: 'exact', label: 'Exact' },
+                { value: 'crop', label: 'Crop' },
               ]}
             />
             {r.mode === 'none' && <span className="muted">Made smaller only if needed to fit.</span>}
@@ -84,7 +137,8 @@ export function OptionsPanel({ value, onChange }: { value: Options; onChange: (o
                 <strong>{r.percent}%</strong>
               </div>
             )}
-            {(r.mode === 'fit' || r.mode === 'exact') && (
+            {r.mode === 'crop' && <span className="muted">Cuts every photo to this exact size, like a square profile photo.</span>}
+            {(r.mode === 'fit' || r.mode === 'exact' || r.mode === 'crop') && (
               <div className="row">
                 {num(r.width, 'width')}
                 <span className="muted">×</span>
@@ -99,7 +153,11 @@ export function OptionsPanel({ value, onChange }: { value: Options; onChange: (o
               </div>
             )}
             {r.mode === 'exact' && !r.keepRatio && r.width && r.height && (
-              <span className="muted">Photos are cropped to this shape. Tap Adjust crop on a photo to pick what stays.</span>
+              <span className="muted">Photos get stretched to fit. To trim them instead, choose Crop.</span>
+            )}
+            {r.mode === 'crop' && (!r.width || !r.height) && <span className="muted">Enter both a width and a height.</span>}
+            {r.mode === 'crop' && r.width && r.height && onCrop && (
+              <CropPhotos photos={photos} size={[r.width, r.height]} onCrop={onCrop} />
             )}
           </Setting>
 

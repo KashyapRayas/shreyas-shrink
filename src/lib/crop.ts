@@ -8,12 +8,9 @@ export interface Focus {
 
 export const CENTER: Focus = { x: 0.5, y: 0.5 };
 
-/**
- * Exact width AND height with "Keep proportions" off means the photo is cropped to that shape.
- * Returns the output size, or null when no cropping is involved.
- */
+/** The "Crop" photo size: returns the output size, or null when no cropping is involved. */
 export function cropTarget(r: Options['resize']): [number, number] | null {
-  return r.mode === 'exact' && !r.keepRatio && r.width && r.height ? [r.width, r.height] : null;
+  return r.mode === 'crop' && r.width && r.height ? [r.width, r.height] : null;
 }
 
 /** The part of the source (in source pixels) that fills a w×h output, placed by `focus`. */

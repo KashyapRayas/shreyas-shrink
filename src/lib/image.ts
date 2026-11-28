@@ -22,6 +22,9 @@ export function targetDims(w: number, h: number, r: Options['resize']): [number,
       const s = Math.min(1, sw, sh);
       return [Math.round(w * s), Math.round(h * s)];
     }
+    case 'crop':
+      if (r.width && r.height) return [r.width, r.height];
+      return [w, h];
     case 'exact': {
       if (r.keepRatio || !r.width || !r.height) {
         if (r.width) return [r.width, Math.round((r.width * h) / w)];
