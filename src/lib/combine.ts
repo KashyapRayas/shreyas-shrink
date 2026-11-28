@@ -70,5 +70,7 @@ export async function combineToPdf(
   if (!opts.targetBytes) return { bytes, notes: [], missedTarget: false };
 
   const r = await compressPdfBytes(bytes, opts, (f, label) => progress(share + f * (1 - share), label));
-  return { bytes: r.bytes, notes: r.notes.filter((n) => !n.startsWith('Already under')), missedTarget: r.missedTarget };
+  const hasPdf = files.some((f) => kindOf(f) === 'pdf');
+  const notes = r.notes.filter((n) => !n.startsWith('Already under') && (hasPdf || !n.startsWith('Text is still')));
+  return { bytes: r.bytes, notes, missedTarget: r.missedTarget };
 }
