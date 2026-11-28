@@ -1,6 +1,6 @@
 # Shreya's Shrink
 
-Shrink photos, PDFs and Word files to any size. Made for Shreya. xoxo
+Shrink photos, PDFs and Word files to any size. Made for Shreya, my lil sister. xoxo
 
 **Everything runs in your browser.** Files are never uploaded anywhere, so it's safe for confidential documents.
 
