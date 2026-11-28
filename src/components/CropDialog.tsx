@@ -56,6 +56,8 @@ export function CropDialog({
   const url = usePreview(file, thumb);
   const [nat, setNat] = useState<[number, number] | null>(null);
   const [f, setF] = useState<Focus>(focus ?? CENTER);
+  const latest = useRef(f); // what Save hands back, even if clicked before a re-render
+  latest.current = f;
   const drag = useRef<{ x: number; y: number; f: Focus } | null>(null);
 
   useEffect(() => {
@@ -71,7 +73,11 @@ export function CropDialog({
   const axis: 'x' | 'y' | null = fw < 0.995 ? 'x' : fh < 0.995 ? 'y' : null;
 
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  const move = (patch: Partial<Focus>) => setF((prev) => ({ x: clamp(patch.x ?? prev.x), y: clamp(patch.y ?? prev.y) }));
+  const move = (patch: Partial<Focus>) => {
+    const next = { x: clamp(patch.x ?? latest.current.x), y: clamp(patch.y ?? latest.current.y) };
+    latest.current = next;
+    setF(next);
+  };
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!axis) return;
@@ -179,7 +185,7 @@ export function CropDialog({
 
         <div className="help-foot">
           {axis && others > 0 ? (
-            <button type="button" className="btn btn-quiet crop-all" onClick={() => onSave(f, true)}>
+            <button type="button" className="btn btn-quiet crop-all" onClick={() => onSave(latest.current, true)}>
               {others === 1 ? 'Use for both photos' : `Use for all ${others + 1} photos`}
             </button>
           ) : (
@@ -189,7 +195,7 @@ export function CropDialog({
             <button type="button" className="btn btn-quiet" onClick={() => ref.current?.close()}>
               Cancel
             </button>
-            <button type="button" className="btn btn-ink" onClick={() => (axis ? onSave(f, false) : ref.current?.close())} autoFocus>
+            <button type="button" className="btn btn-ink" onClick={() => (axis ? onSave(latest.current, false) : ref.current?.close())} autoFocus>
               {axis ? 'Save' : 'Got it'}
             </button>
           </div>
