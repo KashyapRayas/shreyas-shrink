@@ -22,7 +22,7 @@ export async function combineToPdf(
 
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
-    progress((i / files.length) * share, `Adding ${f.name}`);
+    progress((i / files.length) * share, 'Adding pages');
     await tick();
     const kind = kindOf(f);
     if (kind === 'pdf') {
@@ -30,13 +30,13 @@ export async function combineToPdf(
       try {
         src = await PDFDocument.load(await f.arrayBuffer(), { updateMetadata: false });
       } catch {
-        throw new FriendlyError(`“${f.name}” couldn’t be added. It may be password-protected or damaged.`);
+        throw new FriendlyError(`Can’t add “${f.name}”. It may have a password or be damaged.`);
       }
       const pages = await out.copyPages(src, src.getPageIndices());
       pages.forEach((p) => out.addPage(p));
       continue;
     }
-    if (kind !== 'image') throw new FriendlyError(`“${f.name}” isn’t a picture or PDF, so it can’t be combined.`);
+    if (kind !== 'image') throw new FriendlyError(`“${f.name}” isn’t a photo or PDF.`);
 
     const dec = await decodeImageFile(f);
     const s = Math.min(1, 2400 / Math.max(dec.width, dec.height));
@@ -71,6 +71,6 @@ export async function combineToPdf(
 
   const r = await compressPdfBytes(bytes, opts, (f, label) => progress(share + f * (1 - share), label));
   const hasPdf = files.some((f) => kindOf(f) === 'pdf');
-  const notes = r.notes.filter((n) => !n.startsWith('Already under') && (hasPdf || !n.startsWith('Text is still')));
+  const notes = r.notes.filter((n) => !n.startsWith('Already under') && (hasPdf || !n.startsWith('Text still')));
   return { bytes: r.bytes, notes, missedTarget: r.missedTarget };
 }

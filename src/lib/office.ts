@@ -140,17 +140,17 @@ async function build(
 }
 
 export async function compressOffice(file: File, opts: Options, progress: Progress): Promise<CompressResult> {
-  progress(0.03, 'Opening document');
+  progress(0.03, 'Opening');
   const ext = extOf(file.name);
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(await file.arrayBuffer());
   } catch {
-    throw new FriendlyError('This document couldn’t be opened. If it’s password-protected, remove the password in Word first.');
+    throw new FriendlyError('Can’t open this file. If it has a password, remove it in Word first.');
   }
   const T = opts.targetBytes;
   if (T && file.size <= T && !opts.grayscale) {
-    return { blob: file, name: file.name, missedTarget: false, notes: [`Already under ${formatBytes(T)}, so it was left exactly as it was.`] };
+    return { blob: file, name: file.name, missedTarget: false, notes: [`Already under ${formatBytes(T)}. Left as is.`] };
   }
 
   const media: Media[] = [];
@@ -176,10 +176,10 @@ export async function compressOffice(file: File, opts: Options, progress: Progre
         blob: file,
         name: file.name,
         missedTarget: false,
-        notes: [noPictures ? 'This document has no pictures, and its text is already compressed.' : 'This document is already compact — it was left as it was.'],
+        notes: [noPictures ? 'No pictures to shrink. Text is already compressed.' : 'Already as small as it gets. Left as is.'],
       };
     }
-    return { blob: typed(out), name, missedTarget: false, notes: ['Pictures inside were made smaller. Text and formatting are unchanged.'] };
+    return { blob: typed(out), name, missedTarget: false, notes: ['Pictures shrunk. Text and formatting untouched.'] };
   }
 
   const passes = ladderPasses(LEVELS.length);
@@ -187,7 +187,7 @@ export async function compressOffice(file: File, opts: Options, progress: Progre
     build(zip, media, textFiles, LEVELS[i], opts.grayscale, (f) => progress((pass + f) / passes, 'Shrinking pictures')),
   );
   if (r.fits) {
-    return { blob: typed(r.result), name, missedTarget: false, notes: ['Pictures inside were made smaller. Text and formatting are unchanged.'] };
+    return { blob: typed(r.result), name, missedTarget: false, notes: ['Pictures shrunk. Text and formatting untouched.'] };
   }
   const smallest = r.result.size < file.size ? typed(r.result) : file;
   return {
@@ -196,9 +196,9 @@ export async function compressOffice(file: File, opts: Options, progress: Progre
     missedTarget: true,
     notes: [
       noPictures
-        ? 'This document has no pictures to shrink, and its text is already compressed.'
-        : `Couldn’t get it under ${formatBytes(T)}. This is the smallest it can go while keeping it editable.`,
-      'Tip: save it as a PDF from Word, then compress the PDF here — PDFs can go much smaller.',
+        ? 'No pictures to shrink. Text is already compressed.'
+        : `Can’t go under ${formatBytes(T)} and stay editable. This is the smallest.`,
+      'Save it as PDF in Word and shrink that. PDFs go much smaller.',
     ],
   };
 }

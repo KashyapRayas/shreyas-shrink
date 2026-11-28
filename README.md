@@ -1,6 +1,6 @@
 # Shreya's Shrink
 
-A simple, private tool for making files small enough to upload. It handles photos, scans, PDFs and Word/Excel/PowerPoint files. Made for Shreya. xoxo
+Shrink photos, PDFs and Word files to any size. Made for Shreya. xoxo
 
 **Everything runs in your browser.** Files are never uploaded anywhere, so it's safe for confidential documents.
 

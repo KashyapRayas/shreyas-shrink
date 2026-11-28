@@ -35,7 +35,7 @@ export function targetDims(w: number, h: number, r: Options['resize']): [number,
 }
 
 export async function compressImage(file: File, opts: Options, progress: Progress): Promise<CompressResult> {
-  progress(0.05, 'Opening image');
+  progress(0.05, 'Opening');
   const dec = await decodeImageFile(file);
   const [bw, bh] = targetDims(dec.width, dec.height, opts.resize);
   const inExt = extOf(file.name);
@@ -57,7 +57,7 @@ export async function compressImage(file: File, opts: Options, progress: Progres
       blob: file,
       name: file.name,
       missedTarget: false,
-      notes: [`Already under ${formatBytes(opts.targetBytes)}, so it was left exactly as it was.`],
+      notes: [`Already under ${formatBytes(opts.targetBytes)}. Left as is.`],
       width: dec.width,
       height: dec.height,
     };
@@ -67,13 +67,13 @@ export async function compressImage(file: File, opts: Options, progress: Progres
   if (mime === 'image/jpeg') {
     background = '#ffffff';
     if (!inputIsJpeg && hasTransparency(dec.source, dec.width, dec.height)) {
-      notes.push('Transparent areas were filled with white (JPG can’t store transparency).');
+      notes.push('See-through areas were filled with white.');
     }
   }
 
   const finish = async (blob: Blob, w: number, h: number, missed: boolean): Promise<CompressResult> => {
     if (opts.dpi && mime === 'image/jpeg') blob = await setJpegDpi(blob, opts.dpi);
-    if (w !== dec.width || h !== dec.height) notes.push(`Resized from ${dec.width}×${dec.height} to ${w}×${h} pixels.`);
+    if (w !== dec.width || h !== dec.height) notes.push(`Resized ${dec.width}×${dec.height} → ${w}×${h} px`);
     release(dec.source);
     return { blob, name, missedTarget: missed, notes, width: w, height: h };
   };
@@ -83,7 +83,7 @@ export async function compressImage(file: File, opts: Options, progress: Progres
 
   // No size limit: one pass at good quality.
   if (!opts.targetBytes) {
-    progress(0.5, 'Compressing');
+    progress(0.5, 'Shrinking');
     const c = render(bw, bh);
     const blob = await encodeCanvas(c, mime, 0.82);
     const [W, H] = [c.width, c.height];
@@ -94,7 +94,7 @@ export async function compressImage(file: File, opts: Options, progress: Progres
         blob: file,
         name: file.name,
         missedTarget: false,
-        notes: ['This file is already well compressed — making it smaller would only lower the quality.'],
+        notes: ['Already as small as it gets without losing quality.'],
         width: dec.width,
         height: dec.height,
       };
@@ -111,7 +111,7 @@ export async function compressImage(file: File, opts: Options, progress: Progres
   for (let attempt = 0; attempt < 12; attempt++) {
     const w = Math.max(1, Math.round(bw * scale));
     const h = Math.max(1, Math.round(bh * scale));
-    progress(0.1 + Math.min(0.85, attempt * 0.12), attempt === 0 ? 'Compressing' : 'Fine-tuning size');
+    progress(0.1 + Math.min(0.85, attempt * 0.12), attempt === 0 ? 'Shrinking' : 'Fine-tuning');
     const c = render(w, h);
     const W = c.width;
     const H = c.height;
@@ -155,6 +155,6 @@ export async function compressImage(file: File, opts: Options, progress: Progres
     if (bw * scale < 16 || bh * scale < 16) break;
   }
 
-  notes.push(`Couldn’t get it under ${formatBytes(opts.targetBytes)} without making it unreadable. This is the smallest version.`);
+  notes.push(`Can’t go under ${formatBytes(opts.targetBytes)} and stay readable. This is the smallest.`);
   return finish(smallest!.blob, smallest!.w, smallest!.h, true);
 }

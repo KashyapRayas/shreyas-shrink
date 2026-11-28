@@ -22,6 +22,10 @@ export function Segmented<T extends string>({
   );
 }
 
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} />;
+}
+
 const PRESETS = [
   { label: '100 KB', bytes: 100_000 },
   { label: '200 KB', bytes: 200_000 },
@@ -29,10 +33,9 @@ const PRESETS = [
   { label: '1 MB', bytes: 1_000_000 },
   { label: '2 MB', bytes: 2_000_000 },
   { label: '5 MB', bytes: 5_000_000 },
-  { label: '10 MB', bytes: 10_000_000 },
 ];
 
-/** Pick a maximum file size. null = no limit ("just make it smaller"). */
+/** Pick a maximum file size. null = no limit. */
 export function SizePicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   const isPreset = value === null || PRESETS.some((p) => p.bytes === value);
   const [custom, setCustom] = useState(!isPreset);
@@ -58,7 +61,7 @@ export function SizePicker({ value, onChange }: { value: number | null; onChange
           </button>
         ))}
         <button type="button" className="chip" aria-pressed={custom} onClick={() => setCustom(true)}>
-          Other size…
+          Other
         </button>
         <button
           type="button"
@@ -69,22 +72,19 @@ export function SizePicker({ value, onChange }: { value: number | null; onChange
             onChange(null);
           }}
         >
-          No limit — just smaller
+          No limit
         </button>
       </div>
       {custom && (
         <div className="custom-size">
-          <label className="sr-only" htmlFor="custom-size">
-            Maximum size
-          </label>
           <input
-            id="custom-size"
             className="input num"
             type="number"
             min={1}
             step="any"
             inputMode="decimal"
-            placeholder="e.g. 750"
+            placeholder="750"
+            aria-label="Max size"
             autoFocus
             value={shown}
             onChange={(e) => {
@@ -98,15 +98,13 @@ export function SizePicker({ value, onChange }: { value: number | null; onChange
             value={unit}
             onChange={(e) => {
               const u = e.target.value as 'KB' | 'MB';
-              const nm = u === 'KB' ? 1000 : 1_000_000;
-              if (value) onChange(Math.round((value / mult) * nm));
+              if (value) onChange(Math.round((value / mult) * (u === 'KB' ? 1000 : 1_000_000)));
               setUnit(u);
             }}
           >
             <option>KB</option>
             <option>MB</option>
           </select>
-          <span className="unit">maximum per file</span>
         </div>
       )}
     </div>

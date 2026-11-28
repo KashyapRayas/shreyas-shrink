@@ -62,9 +62,9 @@ export async function decodeImageFile(file: Blob & { name?: string }): Promise<D
       }
     }
     if (ext === 'tif' || ext === 'tiff') {
-      throw new FriendlyError('This browser can’t open TIFF images. Try opening the file in Safari, or save it as JPG first.');
+      throw new FriendlyError('This browser can’t open TIFF images. Save it as JPG first, or use Safari.');
     }
-    throw new FriendlyError('This image couldn’t be opened. It may be damaged or in an unusual format.');
+    throw new FriendlyError('Can’t open this image. It may be damaged.');
   }
 }
 
@@ -142,7 +142,7 @@ export function hasTransparency(src: Drawable, w: number, h: number): boolean {
 
 export function encodeCanvas(c: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    c.toBlob((b) => (b ? resolve(b) : reject(new FriendlyError('Your browser ran out of memory. Try a smaller size or fewer files at once.'))), mime, quality);
+    c.toBlob((b) => (b ? resolve(b) : reject(new FriendlyError('Ran out of memory. Try fewer files at once.'))), mime, quality);
   });
 }
 

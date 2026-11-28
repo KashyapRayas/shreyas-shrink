@@ -1,4 +1,4 @@
-// A little tribute to Shreya — Gossip Girl & One Direction nods (titles only).
+// For Shreya: Gossip Girl with a little One Direction mixed in (song titles only).
 
 export const SONGS = [
   'What Makes You Beautiful',
@@ -9,29 +9,23 @@ export const SONGS = [
   'Drag Me Down',
   'Perfect',
   'History',
-  'Steal My Girl',
   'Midnight Memories',
-  'Live While We’re Young',
+  'Steal My Girl',
   'One Thing',
-  'You & I',
   'Kiss You',
 ];
 
-export const WORKING_QUIPS = [
-  'Taking care of the little things…',
-  'Night changes — and so do file sizes…',
-  'Making this the best compression ever…',
-  'Going in one direction: smaller…',
-  'This won’t drag you down…',
-  'Writing a lighter chapter in this file’s story…',
+/** Shown while files are being shrunk. */
+export const WORKING_LINES = [
+  'Gossip travels fast. So does this.',
+  'Night changes. So do file sizes.',
+  'Taking care of the little things.',
+  'Every scandal starts small.',
+  'One direction: smaller.',
+  'Word on the Upper East Side is it’s almost done.',
 ];
 
-export function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 5) return 'Up late, Shreya?';
-  if (h < 12) return 'Good morning, Shreya';
-  if (h < 17) return 'Good afternoon, Shreya';
-  return 'Good evening, Shreya';
-}
+/** Headline of the "blast" when a batch is done. */
+export const DONE_TITLES = ['Spotted.', 'Scandal: solved.', 'Best shrink ever.', 'Now that’s a story.'];
 
 export const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];

@@ -1,23 +1,22 @@
-import { Upload } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+/** Big drop area when empty; a small "Add more" link once files are in. */
 export function Dropzone({
   onFiles,
   accept,
   compact,
-  title,
   hint,
 }: {
   onFiles: (files: File[]) => void;
   accept: string;
   compact?: boolean;
-  title: string;
   hint: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
 
-  // Paste screenshots / copied files straight in (Ctrl/Cmd + V).
+  // Paste copied files or screenshots with Ctrl/Cmd + V
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const files = Array.from(e.clipboardData?.files ?? []);
@@ -27,9 +26,60 @@ export function Dropzone({
     return () => window.removeEventListener('paste', onPaste);
   }, [onFiles]);
 
+  // Dropping anywhere on the page works too
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      e.preventDefault();
+      setDrag(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDrag(false);
+    };
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      setDrag(false);
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length) onFiles(files);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, [onFiles]);
+
+  const picker = (
+    <input
+      ref={input}
+      type="file"
+      multiple
+      accept={accept}
+      hidden
+      onChange={(e) => {
+        const files = Array.from(e.target.files ?? []);
+        e.target.value = '';
+        if (files.length) onFiles(files);
+      }}
+    />
+  );
+
+  if (compact) {
+    return (
+      <>
+        <button type="button" className="add-more" onClick={() => input.current?.click()}>
+          <Plus size={15} /> Add more
+        </button>
+        {picker}
+      </>
+    );
+  }
+
   return (
     <div
-      className={`dropzone${drag ? ' drag' : ''}${compact ? ' compact' : ''}`}
+      className={`dropzone${drag ? ' drag' : ''}`}
       role="button"
       tabIndex={0}
       onClick={() => input.current?.click()}
@@ -39,47 +89,11 @@ export function Dropzone({
           input.current?.click();
         }
       }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDrag(true);
-      }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDrag(false);
-        const files = Array.from(e.dataTransfer.files);
-        if (files.length) onFiles(files);
-      }}
     >
-      <div className="dz-icon">
-        <Upload size={compact ? 18 : 20} strokeWidth={2} />
-      </div>
-      {compact ? (
-        <div style={{ textAlign: 'left' }}>
-          <div style={{ fontWeight: 500, fontSize: 14 }}>Add more files</div>
-          <div className="dz-hint">Click, drag files here, or paste</div>
-        </div>
-      ) : (
-        <>
-          <div className="dz-title">{title}</div>
-          <div className="dz-hint">{hint}</div>
-          <span className="btn btn-primary" style={{ marginTop: 6 }}>
-            Choose files
-          </span>
-        </>
-      )}
-      <input
-        ref={input}
-        type="file"
-        multiple
-        accept={accept}
-        hidden
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          e.target.value = '';
-          if (files.length) onFiles(files);
-        }}
-      />
+      <div className="dz-title">Drop files here</div>
+      <div className="dz-hint">{hint}</div>
+      <span className="btn btn-ink">Choose files</span>
+      {picker}
     </div>
   );
 }

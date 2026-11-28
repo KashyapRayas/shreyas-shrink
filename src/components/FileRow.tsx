@@ -1,5 +1,4 @@
-import { AlertCircle, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Presentation, X, ArrowRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowRight, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Presentation, X } from 'lucide-react';
 import { extOf, formatBytes, kindOf } from '../lib/format';
 import type { CompressResult } from '../lib/types';
 
@@ -12,7 +11,7 @@ export interface Item {
   progress: number;
   label?: string;
   result?: CompressResult;
-  /** settings used for `result` – lets us tell when it needs redoing */
+  /** settings used for `result`, so we know when it needs redoing */
   resultKey?: string;
   error?: string;
   /** settings used when the error happened */
@@ -22,20 +21,18 @@ export interface Item {
 
 export function FileIcon({ file, thumb }: { file: File; thumb?: string }) {
   if (thumb) return <img src={thumb} alt="" />;
-  const kind = kindOf(file);
   const ext = extOf(file.name);
-  if (kind === 'image') return <ImageIcon size={18} />;
-  if (ext === 'xlsx' || ext === 'xls' || ext === 'ods') return <FileSpreadsheet size={18} />;
-  if (ext === 'pptx' || ext === 'ppt' || ext === 'odp') return <Presentation size={18} />;
-  return <FileText size={18} />;
+  if (kindOf(file) === 'image') return <ImageIcon size={17} />;
+  if (['xlsx', 'xls', 'ods'].includes(ext)) return <FileSpreadsheet size={17} />;
+  if (['pptx', 'ppt', 'odp'].includes(ext)) return <Presentation size={17} />;
+  return <FileText size={17} />;
 }
 
-export function savingBadge(before: number, after: number, missed: boolean, unchanged: boolean) {
-  if (unchanged) return <span className="badge neutral">Unchanged</span>;
-  const pct = Math.round((1 - after / before) * 100);
-  if (missed) return <span className="badge warn">Still over limit</span>;
-  if (pct <= 0) return <span className="badge neutral">Same size</span>;
-  return <span className="badge good">−{pct}%</span>;
+function Badge({ before, result, unchanged }: { before: number; result: CompressResult; unchanged: boolean }) {
+  if (unchanged) return <span className="badge neutral">Already fine</span>;
+  if (result.missedTarget) return <span className="badge warn">Over limit</span>;
+  const pct = Math.round((1 - result.blob.size / before) * 100);
+  return pct > 0 ? <span className="badge good">−{pct}%</span> : <span className="badge neutral">Same size</span>;
 }
 
 export function FileRow({
@@ -43,17 +40,15 @@ export function FileRow({
   stale,
   onRemove,
   onDownload,
-  extraActions,
 }: {
   item: Item;
   stale: boolean;
   onRemove: () => void;
   onDownload: () => void;
-  extraActions?: ReactNode;
 }) {
   const { file, status, result } = item;
   const unchanged = !!result && result.blob === file;
-  const showResult = status === 'done' && result && !stale;
+  const done = status === 'done' && !!result && !stale;
 
   return (
     <li className="file">
@@ -65,25 +60,25 @@ export function FileRow({
           {file.name}
         </div>
         <div className="file-meta">
-          {showResult ? (
+          {done ? (
             <>
-              <span>{formatBytes(file.size)}</span>
-              <ArrowRight size={13} className="arrow" />
-              <strong style={{ color: 'var(--text)' }}>{formatBytes(result.blob.size)}</strong>
-              {savingBadge(file.size, result.blob.size, result.missedTarget, unchanged)}
-              {result.width && result.height ? <span className="unit">· {result.width}×{result.height}px</span> : null}
+              {!unchanged && (
+                <>
+                  <span>{formatBytes(file.size)}</span>
+                  <ArrowRight size={12} />
+                </>
+              )}
+              <strong>{formatBytes(result.blob.size)}</strong>
+              <Badge before={file.size} result={result} unchanged={unchanged} />
             </>
           ) : status === 'working' ? (
             <>
-              <Loader2 size={13} className="spin" />
-              <span>{item.label ?? 'Working'}…</span>
+              <Loader2 size={12} className="spin" /> {item.label ?? 'Working'}
             </>
           ) : status === 'error' ? (
-            <span style={{ color: 'var(--red)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <AlertCircle size={13} /> Couldn’t compress
-            </span>
+            <span className="badge bad">Scandal</span>
           ) : (
-            <span>{formatBytes(file.size)}{stale && status === 'done' ? ' · settings changed — compress again' : ''}</span>
+            <span>{formatBytes(file.size)}</span>
           )}
         </div>
         {status === 'working' && (
@@ -92,12 +87,7 @@ export function FileRow({
           </div>
         )}
         {status === 'error' && <div className="note err">{item.error}</div>}
-        {showResult && !result.missedTarget && !unchanged && result.blob.size < file.size && (
-          <div className="note">
-            <span className="spotted">Spotted:</span> {formatBytes(file.size - result.blob.size)} lighter.
-          </div>
-        )}
-        {showResult &&
+        {done &&
           result.notes.map((n, i) => (
             <div key={i} className={`note${result.missedTarget && i === 0 ? ' warn' : ''}`}>
               {n}
@@ -105,21 +95,13 @@ export function FileRow({
           ))}
       </div>
       <div className="file-actions">
-        {extraActions}
-        {showResult && (
+        {done && (
           <button type="button" className="btn" onClick={onDownload}>
-            <Download size={15} /> Download
+            <Download size={14} /> Download
           </button>
         )}
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onRemove}
-          disabled={status === 'working'}
-          aria-label={`Remove ${file.name}`}
-          title="Remove"
-        >
-          <X size={16} />
+        <button type="button" className="icon-btn" onClick={onRemove} disabled={status === 'working'} aria-label={`Remove ${file.name}`} title="Remove">
+          <X size={15} />
         </button>
       </div>
     </li>

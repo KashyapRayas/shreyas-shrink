@@ -36,9 +36,9 @@ async function openWithPdfJs(bytes: Uint8Array) {
     return await pdfjs.getDocument({ data: bytes.slice() }).promise;
   } catch (e) {
     if ((e as Error)?.name === 'PasswordException') {
-      throw new FriendlyError('This PDF is password-protected. Open it, remove the password (or “Print to PDF”), then try again.');
+      throw new FriendlyError('This PDF has a password. Remove it, then try again.');
     }
-    throw new FriendlyError('This PDF couldn’t be opened. It may be damaged.');
+    throw new FriendlyError('Can’t open this PDF. It may be damaged.');
   }
 }
 
@@ -309,8 +309,8 @@ async function flattenPages(
 
 // ---------------------------------------------------------------- public API
 
-const FLATTEN_NOTE = 'Pages were turned into images to reach this size, so text can no longer be selected or searched.';
-const KEEP_NOTE = 'Text is still selectable and searchable.';
+const FLATTEN_NOTE = 'Pages turned into images to fit. Text is no longer searchable.';
+const KEEP_NOTE = 'Text still searchable.';
 
 export async function compressPdfBytes(
   bytes: Uint8Array,
@@ -319,7 +319,7 @@ export async function compressPdfBytes(
 ): Promise<{ bytes: Uint8Array; missedTarget: boolean; notes: string[]; unchanged?: boolean }> {
   const T = opts.targetBytes;
   if (T && bytes.length <= T && !opts.grayscale) {
-    return { bytes, missedTarget: false, notes: [`Already under ${formatBytes(T)}, so it was left exactly as it was.`], unchanged: true };
+    return { bytes, missedTarget: false, notes: [`Already under ${formatBytes(T)}. Left as is.`], unchanged: true };
   }
 
   let canKeepText = opts.pdfMethod !== 'flatten';
@@ -330,7 +330,7 @@ export async function compressPdfBytes(
   } catch (e) {
     if ((e as Error)?.name === 'EncryptedPDFError' || /encrypt/i.test(String(e))) {
       if (opts.pdfMethod === 'keepText') {
-        throw new FriendlyError('This PDF has security restrictions, so its text can’t be kept. Choose “Auto” or “Smallest” in More options.');
+        throw new FriendlyError('This PDF is locked against changes. Set PDFs to Auto or Smallest in Settings.');
       }
     }
     canKeepText = false;
@@ -348,15 +348,15 @@ export async function compressPdfBytes(
       const out = await shrinkPictures(bytes, KEEP_TEXT_LEVELS[1], opts.grayscale, p);
       if (out.length < bytes.length * 0.97 || opts.grayscale) return { bytes: out, missedTarget: false, notes: [KEEP_NOTE] };
       if (opts.pdfMethod !== 'auto' || !canFlatten) {
-        return { bytes, missedTarget: false, notes: ['This PDF is already compact — there’s nothing more to squeeze out without turning pages into images.'], unchanged: true };
+        return { bytes, missedTarget: false, notes: ['Already as small as it gets with text kept.'], unchanged: true };
       }
       phase++;
     }
     const doc = await openWithPdfJs(bytes);
-    const out = await flattenPages(doc, FLATTEN_LEVELS[1], opts.grayscale, phaseProgress('Compressing pages', 1)(0));
+    const out = await flattenPages(doc, FLATTEN_LEVELS[1], opts.grayscale, phaseProgress('Shrinking pages', 1)(0));
     await doc.loadingTask.destroy();
     if (out.length >= bytes.length) {
-      return { bytes, missedTarget: false, notes: ['This PDF is already compact — it was left as it was.'], unchanged: true };
+      return { bytes, missedTarget: false, notes: ['Already as small as it gets. Left as is.'], unchanged: true };
     }
     return { bytes: out, missedTarget: false, notes: [FLATTEN_NOTE] };
   }
@@ -379,7 +379,7 @@ export async function compressPdfBytes(
   if (canFlatten) {
     const doc = await openWithPdfJs(bytes);
     const passes = ladderPasses(FLATTEN_LEVELS.length);
-    const pp = phaseProgress('Compressing pages', passes);
+    const pp = phaseProgress('Shrinking pages', passes);
     try {
       const r = await searchLadder(FLATTEN_LEVELS.length, T, (i, pass) =>
         flattenPages(doc, FLATTEN_LEVELS[i], opts.grayscale, pp(pass)),
@@ -398,14 +398,14 @@ export async function compressPdfBytes(
     best = bytes;
     bestNote = '';
   }
-  notes.push(`Couldn’t get it under ${formatBytes(T)} while keeping it readable. This is the smallest version.`);
+  notes.push(`Can’t go under ${formatBytes(T)} and stay readable. This is the smallest.`);
   if (bestNote) notes.push(bestNote);
-  if (opts.pdfMethod === 'keepText') notes.push('Tip: choose “Smallest” under More options to compress further.');
+  if (opts.pdfMethod === 'keepText') notes.push('To go smaller, set PDFs to Smallest in Settings.');
   return { bytes: best, missedTarget: true, notes };
 }
 
 export async function compressPdf(file: File, opts: Options, progress: Progress): Promise<CompressResult> {
-  progress(0.02, 'Opening PDF');
+  progress(0.02, 'Opening');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const r = await compressPdfBytes(bytes, opts, progress);
   if (r.unchanged) return { blob: file, name: file.name, missedTarget: r.missedTarget, notes: r.notes };

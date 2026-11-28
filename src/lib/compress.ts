@@ -10,8 +10,8 @@ export async function compressFile(file: File, opts: Options, progress: Progress
     case 'office':
       return (await import('./office')).compressOffice(file, opts, progress);
     case 'legacyOffice':
-      throw new FriendlyError('Older .doc / .xls / .ppt files can’t be compressed here. Open it in Word, choose File → Save As → .docx (or PDF), then add that file.');
+      throw new FriendlyError('Old .doc, .xls or .ppt format. In Word, use File › Save As › .docx or PDF, then add it again.');
     default:
-      throw new FriendlyError('This kind of file isn’t supported. You can add photos, PDFs, and Word, Excel or PowerPoint files.');
+      throw new FriendlyError('Can’t shrink this type of file. Try photos, PDFs, or Word, Excel and PowerPoint files.');
   }
 }
