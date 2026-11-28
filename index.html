@@ -4,7 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Shrink photos, PDFs and Word files to any size. Files never leave your computer." />
-    <meta name="theme-color" content="#141414" />
+    <meta name="theme-color" content="#faf8f4" />
+    <script>
+      // Apply a saved light/dark choice before the page paints (avoids a flash).
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Shreya’s Shrink</title>
   </head>

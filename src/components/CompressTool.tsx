@@ -1,5 +1,6 @@
 import { Archive, Loader2 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
+import { spill } from '../eggs';
 import { DONE_TITLES, pick, WORKING_LINES } from '../fun';
 import { compressFile } from '../lib/compress';
 import { ACCEPT, downloadBlob, formatBytes, kindOf } from '../lib/format';
@@ -45,12 +46,14 @@ export function CompressTool() {
     setLine(pick(WORKING_LINES));
     const snapshot = { ...opts, resize: { ...opts.resize } };
     const runKey = JSON.stringify(snapshot);
+    let scandal = false;
     for (const it of todo) {
       if (!itemsRef.current.some((x) => x.id === it.id)) continue;
       update(it.id, { status: 'working', progress: 0, label: 'Starting', error: undefined });
       try {
         const result = await compressFile(it.file, snapshot, (progress, label) => update(it.id, { progress, ...(label ? { label } : {}) }));
         update(it.id, { status: 'done', progress: 1, result, resultKey: runKey });
+        if (result.blob.size <= it.file.size * 0.1) scandal = true;
       } catch (e) {
         console.error(e);
         update(it.id, {
@@ -61,8 +64,9 @@ export function CompressTool() {
       }
       setLine(pick(WORKING_LINES));
     }
-    setDoneTitle(pick(DONE_TITLES));
+    setDoneTitle(scandal ? 'Scandalous.' : pick(DONE_TITLES));
     setBusy(false);
+    if (scandal) setTimeout(() => spill('scandal'), 600);
   }
 
   async function downloadAll() {

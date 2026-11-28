@@ -94,13 +94,13 @@ export function FileRow({
             </div>
           ))}
       </div>
-      <div className="file-actions">
+      <div className="file-actions split">
         {done && (
-          <button type="button" className="btn" onClick={onDownload}>
+          <button type="button" className="btn dl" onClick={onDownload}>
             <Download size={14} /> Download
           </button>
         )}
-        <button type="button" className="icon-btn" onClick={onRemove} disabled={status === 'working'} aria-label={`Remove ${file.name}`} title="Remove">
+        <button type="button" className="icon-btn rm" onClick={onRemove} disabled={status === 'working'} aria-label={`Remove ${file.name}`} title="Remove">
           <X size={15} />
         </button>
       </div>

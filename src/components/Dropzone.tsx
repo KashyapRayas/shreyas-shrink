@@ -90,7 +90,10 @@ export function Dropzone({
         }
       }}
     >
-      <div className="dz-title">Drop files here</div>
+      <div className="dz-title">
+        <span className="mouse-only">Drop files here</span>
+        <span className="touch-only">Add your files</span>
+      </div>
       <div className="dz-hint">{hint}</div>
       <span className="btn btn-ink">Choose files</span>
       {picker}

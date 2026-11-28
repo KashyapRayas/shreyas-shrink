@@ -1,14 +1,16 @@
-import { Lock } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { CombineTool } from './components/CombineTool';
 import { CompressTool } from './components/CompressTool';
+import { HelpButton } from './components/HelpDialog';
+import { ThemeToggle } from './components/ThemeToggle';
+import { Blasts, kissBurst, spill, useEggListeners } from './eggs';
 import { pick, SONGS } from './fun';
 
 type Tab = 'compress' | 'combine';
 
 function kicker(): string {
   const h = new Date().getHours();
-  if (h < 5) return 'Up late, Shreya';
+  if (h >= 23 || h < 5) return 'Up late, Shreya? The Upper East Side never sleeps';
   if (h < 12) return 'Good morning, Upper East Siders';
   if (h < 17) return 'Good afternoon, Upper East Siders';
   return 'Good evening, Upper East Siders';
@@ -17,17 +19,31 @@ function kicker(): string {
 export default function App() {
   const [tab, setTab] = useState<Tab>('compress');
   const song = useMemo(() => pick(SONGS), []);
+  const clicks = useRef({ n: 0, t: 0 });
+  useEggListeners();
+
+  // Easter egg: click the name five times in a row
+  const onNameClick = () => {
+    const c = clicks.current;
+    c.n = Date.now() - c.t < 1500 ? c.n + 1 : 1;
+    c.t = Date.now();
+    if (c.n === 5) {
+      c.n = 0;
+      spill('name');
+    }
+  };
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="wordmark">
+          <div className="wordmark" onClick={onNameClick}>
             Shreya’s <em>Shrink</em>
           </div>
-          <span className="private" title="Files are processed on this computer. Nothing is uploaded.">
-            <Lock size={13} /> <span>Files never leave this computer</span>
-          </span>
+          <div className="top-actions">
+            <HelpButton />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -37,7 +53,7 @@ export default function App() {
           <h1>
             Hey Shreya. <em>Big files?</em>
           </h1>
-          <p>Shrink photos, PDFs and Word files to any size.</p>
+          <p>Shrink photos, PDFs and Word files to any size. Nothing gets uploaded.</p>
         </section>
 
         <div className="tabs" role="tablist" aria-label="Tools">
@@ -54,11 +70,23 @@ export default function App() {
 
       <footer>
         <span className="sign">
-          You know you love me. <span className="xo">xoxo</span>
+          You know you love me.{' '}
+          <button
+            type="button"
+            className="xo xo-btn"
+            aria-label="xoxo"
+            onClick={(e) => {
+              kissBurst(e.clientX, e.clientY);
+              spill('kiss');
+            }}
+          >
+            xoxo
+          </button>
         </span>
         <span className="grow" />
         <span>Now playing: {song}</span>
       </footer>
+      <Blasts />
     </div>
   );
 }
