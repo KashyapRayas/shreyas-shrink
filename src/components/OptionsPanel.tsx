@@ -7,7 +7,10 @@ function summary(o: Options): string {
   const parts: string[] = [];
   if (o.resize.mode === 'percent') parts.push(`${o.resize.percent}%`);
   if (o.resize.mode === 'fit') parts.push(`max ${o.resize.width ?? '–'}×${o.resize.height ?? '–'}`);
-  if (o.resize.mode === 'exact') parts.push(`${o.resize.width ?? 'auto'}×${o.resize.height ?? 'auto'}`);
+  if (o.resize.mode === 'exact') {
+    const r = o.resize;
+    parts.push(`${r.width ?? 'auto'}×${r.height ?? 'auto'}${!r.keepRatio && r.width && r.height ? ' crop' : ''}`);
+  }
   if (o.imageFormat !== 'auto') parts.push(o.imageFormat.toUpperCase());
   if (o.pdfMethod === 'keepText') parts.push('keep PDF text');
   if (o.pdfMethod === 'flatten') parts.push('smallest PDF');
@@ -94,6 +97,9 @@ export function OptionsPanel({ value, onChange }: { value: Options; onChange: (o
                   </label>
                 )}
               </div>
+            )}
+            {r.mode === 'exact' && !r.keepRatio && r.width && r.height && (
+              <span className="muted">Photos are cropped to this shape. Tap Adjust crop on a photo to pick what stays.</span>
             )}
           </Setting>
 

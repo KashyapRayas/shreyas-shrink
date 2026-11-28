@@ -1,4 +1,5 @@
-import { decodeImageFile, drawScaled, encodeCanvas, hasTransparency, release, setJpegDpi } from './canvas';
+import { clampDims, decodeImageFile, drawScaled, encodeCanvas, hasTransparency, makeCanvas, release, setJpegDpi } from './canvas';
+import { cropBox, cropTarget } from './crop';
 import { extOf, formatBytes, stemOf } from './format';
 import type { CompressResult, Options, Progress } from './types';
 
@@ -37,6 +38,28 @@ export function targetDims(w: number, h: number, r: Options['resize']): [number,
 export async function compressImage(file: File, opts: Options, progress: Progress): Promise<CompressResult> {
   progress(0.05, 'Opening');
   const dec = await decodeImageFile(file);
+  const origW = dec.width;
+  const origH = dec.height;
+  let cropped = false;
+
+  // Exact width × height in a different shape: cut out the chosen part first, then scale it.
+  const crop = cropTarget(opts.resize);
+  if (crop) {
+    const { sx, sy, sw, sh } = cropBox(dec.width, dec.height, crop[0], crop[1], opts.focus);
+    if (sw < dec.width - 1 || sh < dec.height - 1) {
+      const [cw, ch] = clampDims(Math.round(sw), Math.round(sh));
+      const c = makeCanvas(cw, ch);
+      const ctx = c.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(dec.source, sx, sy, sw, sh, 0, 0, cw, ch);
+      release(dec.source);
+      dec.source = c;
+      dec.width = cw;
+      dec.height = ch;
+      cropped = true;
+    }
+  }
+
   const [bw, bh] = targetDims(dec.width, dec.height, opts.resize);
   const inExt = extOf(file.name);
   const inputIsJpeg = file.type === 'image/jpeg' || inExt === 'jpg' || inExt === 'jpeg';
@@ -73,7 +96,8 @@ export async function compressImage(file: File, opts: Options, progress: Progres
 
   const finish = async (blob: Blob, w: number, h: number, missed: boolean): Promise<CompressResult> => {
     if (opts.dpi && mime === 'image/jpeg') blob = await setJpegDpi(blob, opts.dpi);
-    if (w !== dec.width || h !== dec.height) notes.push(`Resized ${dec.width}×${dec.height} → ${w}×${h} px`);
+    if (cropped) notes.push(`Cropped to ${w}×${h} px`);
+    else if (w !== origW || h !== origH) notes.push(`Resized ${origW}×${origH} → ${w}×${h} px`);
     release(dec.source);
     return { blob, name, missedTarget: missed, notes, width: w, height: h };
   };

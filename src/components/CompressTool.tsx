@@ -3,8 +3,10 @@ import { useCallback, useRef, useState } from 'react';
 import { spill } from '../eggs';
 import { DONE_TITLES, pick, WORKING_LINES } from '../fun';
 import { compressFile } from '../lib/compress';
+import { cropTarget, focusKey, type Focus } from '../lib/crop';
 import { ACCEPT, downloadBlob, formatBytes, kindOf } from '../lib/format';
 import { defaultOptions, FriendlyError, type Options } from '../lib/types';
+import { CropDialog } from './CropDialog';
 import { Dropzone } from './Dropzone';
 import { FileRow, type Item } from './FileRow';
 import { OptionsPanel } from './OptionsPanel';
@@ -22,12 +24,16 @@ export function CompressTool() {
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState(WORKING_LINES[0]);
   const [doneTitle, setDoneTitle] = useState(DONE_TITLES[0]);
+  const [cropId, setCropId] = useState<string | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
-  const key = JSON.stringify(opts);
-  const isStale = (it: Item) => it.status === 'done' && it.resultKey !== key;
-  const todo = items.filter((it) => it.status === 'ready' || (it.status === 'error' && it.errorKey !== key) || isStale(it));
+  const crop = cropTarget(opts.resize);
+  const canCrop = (it: Item) => !!crop && kindOf(it.file) === 'image';
+  // Each photo's crop position counts as one of its settings.
+  const keyOf = (it: Item, o: Options = opts) => JSON.stringify(o) + (cropTarget(o.resize) && kindOf(it.file) === 'image' ? focusKey(it.focus) : '');
+  const isStale = (it: Item) => it.status === 'done' && it.resultKey !== keyOf(it);
+  const todo = items.filter((it) => it.status === 'ready' || (it.status === 'error' && it.errorKey !== keyOf(it)) || isStale(it));
   const done = items.filter((it) => it.status === 'done' && !isStale(it) && it.result);
   const saved = done.reduce((s, it) => s + Math.max(0, it.file.size - it.result!.blob.size), 0);
 
@@ -45,13 +51,14 @@ export function CompressTool() {
     setBusy(true);
     setLine(pick(WORKING_LINES));
     const snapshot = { ...opts, resize: { ...opts.resize } };
-    const runKey = JSON.stringify(snapshot);
     let scandal = false;
-    for (const it of todo) {
-      if (!itemsRef.current.some((x) => x.id === it.id)) continue;
+    for (const queued of todo) {
+      const it = itemsRef.current.find((x) => x.id === queued.id);
+      if (!it) continue;
+      const runKey = keyOf(it, snapshot);
       update(it.id, { status: 'working', progress: 0, label: 'Starting', error: undefined });
       try {
-        const result = await compressFile(it.file, snapshot, (progress, label) => update(it.id, { progress, ...(label ? { label } : {}) }));
+        const result = await compressFile(it.file, { ...snapshot, focus: it.focus }, (progress, label) => update(it.id, { progress, ...(label ? { label } : {}) }));
         update(it.id, { status: 'done', progress: 1, result, resultKey: runKey });
         if (result.blob.size <= it.file.size * 0.1) scandal = true;
       } catch (e) {
@@ -87,7 +94,13 @@ export function CompressTool() {
     setItems([]);
   }
 
+  function saveCrop(id: string, focus: Focus, all: boolean) {
+    setItems((prev) => prev.map((it) => (it.id === id || (all && canCrop(it)) ? { ...it, focus } : it)));
+    setCropId(null);
+  }
+
   const hasItems = items.length > 0;
+  const cropping = crop && items.find((it) => it.id === cropId);
   const showBlast = !busy && done.length > 0 && todo.length === 0;
 
   return (
@@ -122,6 +135,7 @@ export function CompressTool() {
                   setItems((prev) => prev.filter((x) => x.id !== it.id));
                 }}
                 onDownload={() => downloadBlob(it.result!.blob, it.result!.name)}
+                onCrop={canCrop(it) && !busy ? () => setCropId(it.id) : undefined}
               />
             ))}
           </ul>
@@ -138,13 +152,26 @@ export function CompressTool() {
 
       <OptionsPanel value={opts} onChange={setOpts} />
 
+      {cropping && (
+        <CropDialog
+          key={cropping.id}
+          file={cropping.file}
+          thumb={cropping.thumb}
+          size={crop}
+          focus={cropping.focus}
+          others={items.filter((it) => it.id !== cropping.id && canCrop(it)).length}
+          onSave={(f, all) => saveCrop(cropping.id, f, all)}
+          onClose={() => setCropId(null)}
+        />
+      )}
+
       <div className="actionbar">
         <button type="button" className="btn btn-ink btn-lg" disabled={busy || todo.length === 0} onClick={run}>
           {busy && <Loader2 size={16} className="spin" />}
           {busy ? 'Shrinking' : todo.length > 1 ? `Shrink ${todo.length} files` : todo.length === 0 && done.length > 0 ? 'Done' : 'Shrink'}
         </button>
         {busy && <span className="status">{line}</span>}
-        {!busy && done.length > 0 && todo.length > 0 && <span className="status">Settings changed. Shrink again to update.</span>}
+        {!busy && done.length > 0 && todo.length > 0 && <span className="status">Changes made. Shrink again to update.</span>}
         <span className="grow" />
         {hasItems && !busy && (
           <button type="button" className="btn btn-quiet" onClick={clear}>

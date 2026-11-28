@@ -17,6 +17,8 @@ export interface Options {
   /** Print resolution written into JPG files (e.g. 200 / 300). null = leave default. */
   dpi: number | null;
   pdfMethod: PdfMethod;
+  /** Per-photo crop position, used when an exact width × height changes the shape. */
+  focus?: { x: number; y: number };
 }
 
 export const defaultOptions: Options = {
