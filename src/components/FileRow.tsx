@@ -40,11 +40,14 @@ export function FileRow({
   stale,
   onRemove,
   onDownload,
+  convert,
 }: {
   item: Item;
   stale: boolean;
   onRemove: () => void;
   onDownload: () => void;
+  /** conversion rows show the new file type instead of a size saving */
+  convert?: boolean;
 }) {
   const { file, status, result } = item;
   const unchanged = !!result && result.blob === file;
@@ -60,7 +63,13 @@ export function FileRow({
           {file.name}
         </div>
         <div className="file-meta">
-          {done ? (
+          {done && convert ? (
+            <>
+              <span>Word file ·</span>
+              <strong>{formatBytes(result.blob.size)}</strong>
+              <span className="badge good">Ready</span>
+            </>
+          ) : done ? (
             <>
               {!unchanged && (
                 <>

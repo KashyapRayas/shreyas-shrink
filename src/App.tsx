@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { CombineTool } from './components/CombineTool';
 import { CompressTool } from './components/CompressTool';
+import { ConvertTool } from './components/ConvertTool';
 import { HelpButton } from './components/HelpDialog';
 import { ThemeToggle } from './components/ThemeToggle';
 import { Blasts, kissBurst, spill, useEggListeners } from './eggs';
 import { pick, SONGS } from './fun';
 
-type Tab = 'compress' | 'combine';
+type Tab = 'compress' | 'combine' | 'convert';
 
 function kicker(): string {
   const h = new Date().getHours();
@@ -53,7 +54,7 @@ export default function App() {
           <h1>
             Hey Shreya. <em>Big files?</em>
           </h1>
-          <p>Shrink photos, PDFs and Word files to any size. Nothing gets uploaded.</p>
+          <p>Shrink photos, PDFs and Word files to any size, or turn a PDF into Word. Nothing gets uploaded.</p>
         </section>
 
         <div className="tabs" role="tablist" aria-label="Tools">
@@ -61,11 +62,19 @@ export default function App() {
             Shrink files
           </button>
           <button type="button" role="tab" className="tab" aria-selected={tab === 'combine'} onClick={() => setTab('combine')}>
-            Combine into one PDF
+            <span className="tab-long">Combine into one PDF</span>
+            <span className="tab-short">Combine PDFs</span>
+          </button>
+          <button type="button" role="tab" className="tab" aria-selected={tab === 'convert'} onClick={() => setTab('convert')}>
+            PDF to Word
           </button>
         </div>
 
-        <div role="tabpanel">{tab === 'compress' ? <CompressTool /> : <CombineTool />}</div>
+        <div role="tabpanel">
+          {tab === 'compress' && <CompressTool />}
+          {tab === 'combine' && <CombineTool />}
+          {tab === 'convert' && <ConvertTool />}
+        </div>
       </main>
 
       <footer>

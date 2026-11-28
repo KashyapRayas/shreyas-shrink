@@ -30,7 +30,7 @@ export function getPdfJs(): Promise<PdfJs> {
   return pdfjsPromise;
 }
 
-async function openWithPdfJs(bytes: Uint8Array) {
+export async function openWithPdfJs(bytes: Uint8Array) {
   const pdfjs = await getPdfJs();
   try {
     return await pdfjs.getDocument({ data: bytes.slice() }).promise;
