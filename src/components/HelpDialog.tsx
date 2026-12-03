@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, ArrowRight, FileStack, FileText, HelpCircle, Lock, Palette, Plus, X } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowRight, FileStack, FileText, HelpCircle, Lock, Plus, Stamp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CompressResult } from '../lib/types';
 import { FileRow, type Item } from './FileRow';
@@ -150,9 +150,9 @@ function DemoDownload() {
 
 function Tips() {
   const tips: [ReactNode, string, string][] = [
-    [<FileStack size={16} />, 'Several photos, one PDF', 'Use Combine into one PDF at the top.'],
-    [<FileText size={16} />, 'Need to edit a PDF?', 'Use PDF to Word to get an editable .docx.'],
-    [<Palette size={16} />, 'Scans too big?', 'Turn on Black & white in Settings.'],
+    [<FileStack size={16} />, 'Several photos, one PDF', 'Use Combine at the top.'],
+    [<FileText size={16} />, 'Need to edit a PDF?', 'Convert makes a Word file. Pages rearranges.'],
+    [<Stamp size={16} />, 'Sending legal documents?', 'Stamp adds Bates numbers. Clean hides who wrote it.'],
     [<Lock size={16} />, 'Totally private', 'Nothing is uploaded. Files stay on this device.'],
   ];
   return (
