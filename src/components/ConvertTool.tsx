@@ -1,136 +1,136 @@
-import { Archive, Loader2 } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
-import { pick, WORKING_LINES } from '../fun';
+import { useState } from 'react';
 import { downloadBlob, kindOf } from '../lib/format';
-import { FriendlyError } from '../lib/types';
+import type { ImageOut } from '../lib/pdfimages';
 import { Dropzone } from './Dropzone';
-import { FileRow, type Item } from './FileRow';
+import { FileRow } from './FileRow';
+import { Setting } from './OptionsPanel';
+import { Segmented } from './ui';
+import { Blast, RunBar, useBatch } from './batch';
 
-let nextId = 0;
+type Target = 'word' | 'images';
 const TITLES = ['Spotted.', 'A whole new look.', 'Reinvented. Very Serena.', 'Now that’s a story.'];
+const QUALITY = [
+  { value: '150', label: 'Standard' },
+  { value: '220', label: 'High' },
+  { value: '300', label: 'Print' },
+];
 
 export function ConvertTool() {
-  const [items, setItems] = useState<Item[]>([]);
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [line, setLine] = useState(WORKING_LINES[0]);
-  const [title, setTitle] = useState(TITLES[0]);
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const [target, setTarget] = useState<Target>('word');
+  const [format, setFormat] = useState<ImageOut>('jpeg');
+  const [dpi, setDpi] = useState('220');
 
-  const todo = items.filter((it) => it.status === 'ready');
-  const done = items.filter((it) => it.status === 'done' && it.result);
+  const key = target === 'word' ? 'word' : `images-${format}-${dpi}`;
+  const b = useBatch({
+    accept: (f) => kindOf(f) === 'pdf',
+    titles: TITLES,
+    key,
+    failure: 'Couldn’t convert this PDF. It may be damaged.',
+  });
 
-  const addFiles = useCallback((files: File[]) => {
-    const pdfs = files.filter((f) => kindOf(f) === 'pdf');
-    setSkipped(files.filter((f) => !pdfs.includes(f)).map((f) => f.name));
-    setItems((prev) => [...prev, ...pdfs.map((file) => ({ id: String(nextId++), file, status: 'ready' as const, progress: 0 }))]);
-  }, []);
-
-  const update = (id: string, patch: Partial<Item>) => setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  const hasItems = b.items.length > 0;
+  const word = target === 'word';
 
   async function run() {
-    setBusy(true);
-    setLine(pick(WORKING_LINES));
-    const { pdfToWord } = await import('../lib/pdf2word');
-    for (const it of todo) {
-      if (!itemsRef.current.some((x) => x.id === it.id)) continue;
-      update(it.id, { status: 'working', progress: 0, label: 'Starting' });
-      try {
-        const result = await pdfToWord(it.file, (progress, label) => update(it.id, { progress, ...(label ? { label } : {}) }));
-        update(it.id, { status: 'done', progress: 1, result });
-      } catch (e) {
-        console.error(e);
-        update(it.id, {
-          status: 'error',
-          error: e instanceof FriendlyError ? e.message : 'Couldn’t convert this PDF. It may be damaged.',
-        });
+    const snapshot = { target, format, dpi: +dpi };
+    await b.run(async (it, progress) => {
+      if (snapshot.target === 'word') {
+        const { pdfToWord } = await import('../lib/pdf2word');
+        return pdfToWord(it.file, progress);
       }
-      setLine(pick(WORKING_LINES));
-    }
-    setTitle(pick(TITLES));
-    setBusy(false);
+      const { pdfToImages } = await import('../lib/pdfimages');
+      const r = await pdfToImages(it.file, snapshot.format, snapshot.dpi, progress);
+      return { blob: r.blob, name: r.name, missedTarget: false, notes: r.pages > 1 ? [`${r.pages} pages, one picture each, in a zip.`] : [] };
+    });
   }
-
-  async function downloadAll() {
-    const { default: JSZip } = await import('jszip');
-    const zip = new JSZip();
-    const used = new Set<string>();
-    for (const it of done) {
-      let name = it.result!.name;
-      for (let n = 2; used.has(name.toLowerCase()); n++) name = it.result!.name.replace(/(\.[^.]+)?$/, ` (${n})$1`);
-      used.add(name.toLowerCase());
-      zip.file(name, it.result!.blob);
-    }
-    downloadBlob(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), 'word-files.zip');
-  }
-
-  const hasItems = items.length > 0;
-  const showBlast = !busy && done.length > 0 && todo.length === 0;
 
   return (
     <div className="card">
-      {showBlast && (
-        <div className="blast" role="status">
-          <div className="grow">
-            <div className="blast-title">{title}</div>
-            <div className="blast-text">
-              {done.length} PDF{done.length === 1 ? '' : 's'} turned into Word. <span className="xo">xoxo</span>
-            </div>
-          </div>
-          {done.length > 1 && (
-            <button type="button" className="btn btn-ink" onClick={downloadAll}>
-              <Archive size={14} /> Download all
-            </button>
-          )}
-        </div>
+      {b.showBlast && (
+        <Blast title={b.title} count={b.done.length} onDownloadAll={() => b.downloadAll(word ? 'word-files.zip' : 'pictures.zip')}>
+          {b.done.length} PDF{b.done.length === 1 ? '' : 's'} turned into {word ? 'Word' : 'pictures'}. <span className="xo">xoxo</span>
+        </Blast>
       )}
 
       <div className="block">
+        <Setting name="Convert to" inline>
+          <Segmented<Target>
+            label="Convert to"
+            value={target}
+            onChange={setTarget}
+            options={[
+              { value: 'word', label: 'Word' },
+              { value: 'images', label: 'Pictures' },
+            ]}
+          />
+        </Setting>
+        {!word && (
+          <>
+            <Setting name="Picture type" inline>
+              <Segmented<ImageOut>
+                label="Picture type"
+                value={format}
+                onChange={setFormat}
+                options={[
+                  { value: 'jpeg', label: 'JPG' },
+                  { value: 'png', label: 'PNG' },
+                ]}
+              />
+              <span className="muted">{format === 'jpeg' ? 'Smaller files' : 'Sharpest text'}</span>
+            </Setting>
+            <Setting name="Sharpness" inline>
+              <Segmented<string> label="Sharpness" value={dpi} onChange={setDpi} options={QUALITY} />
+              <span className="muted">{dpi} DPI</span>
+            </Setting>
+          </>
+        )}
+      </div>
+
+      <div className="block">
         <div className="label">
-          PDFs <span className="hint">Each one becomes an editable Word file (.docx)</span>
+          PDFs <span className="hint">{word ? 'Each one becomes an editable Word file (.docx)' : 'Each page becomes a picture. Several pages come as a zip.'}</span>
         </div>
         {hasItems && (
           <ul className="files">
-            {items.map((it) => (
+            {b.items.map((it) => (
               <FileRow
                 key={it.id}
                 item={it}
-                stale={false}
+                stale={b.isStale(it)}
                 convert
-                onRemove={() => setItems((prev) => prev.filter((x) => x.id !== it.id))}
+                outLabel={word ? 'Word file' : it.result?.name.endsWith('.zip') ? 'Zip of pictures' : 'Picture'}
+                onRemove={() => b.remove(it.id)}
                 onDownload={() => downloadBlob(it.result!.blob, it.result!.name)}
               />
             ))}
           </ul>
         )}
-        <Dropzone onFiles={addFiles} accept=".pdf,application/pdf" compact={hasItems} hint="PDF files only" />
-        {skipped.length > 0 && <div className="note warn">Skipped {skipped.join(', ')}. Only PDFs can be converted.</div>}
+        <Dropzone onFiles={b.addFiles} accept=".pdf,application/pdf" compact={hasItems} hint="PDF files only" />
+        {b.skipped.length > 0 && <div className="note warn">Skipped {b.skipped.join(', ')}. Only PDFs can be converted.</div>}
       </div>
 
-      <div className="block">
-        <div className="label">Good to know</div>
-        <ul className="convert-notes">
-          <li>Text, headings, bold and italics come across, ready to edit.</li>
-          <li>Logos and signature images are copied as pictures.</li>
-          <li>Scanned PDFs come across as pictures, so their text can’t be edited.</li>
-          <li>Tables and columns may need a little tidying in Word.</li>
-        </ul>
-      </div>
+      {word && (
+        <div className="block">
+          <div className="label">Good to know</div>
+          <ul className="convert-notes">
+            <li>Text, headings, bold and italics come across, ready to edit.</li>
+            <li>Logos and signature images are copied as pictures.</li>
+            <li>Scanned PDFs come across as pictures, so their text can’t be edited.</li>
+            <li>Tables and columns may need a little tidying in Word.</li>
+          </ul>
+        </div>
+      )}
 
-      <div className="actionbar">
-        <button type="button" className="btn btn-ink btn-lg" disabled={busy || todo.length === 0} onClick={run}>
-          {busy && <Loader2 size={16} className="spin" />}
-          {busy ? 'Converting' : todo.length > 1 ? `Convert ${todo.length} PDFs` : todo.length === 0 && done.length > 0 ? 'Done' : 'Convert to Word'}
-        </button>
-        {busy && <span className="status">{line}</span>}
-        <span className="grow" />
-        {hasItems && !busy && (
-          <button type="button" className="btn btn-quiet" onClick={() => setItems([])}>
-            Clear all
-          </button>
-        )}
-      </div>
+      <RunBar
+        busy={b.busy}
+        disabled={b.todo.length === 0}
+        label={b.todo.length > 1 ? `Convert ${b.todo.length} PDFs` : b.todo.length === 0 && b.done.length > 0 ? 'Done' : word ? 'Convert to Word' : 'Convert to pictures'}
+        busyLabel="Converting"
+        line={b.line}
+        onRun={run}
+        onClear={b.clear}
+        showClear={hasItems}
+      />
     </div>
   );
 }

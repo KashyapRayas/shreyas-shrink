@@ -1,5 +1,6 @@
-import { ArrowRight, Crop, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Presentation, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Crop, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Presentation, X } from 'lucide-react';
 import { extOf, formatBytes, kindOf } from '../lib/format';
+import type { Finding } from '../lib/clean';
 import type { CompressResult } from '../lib/types';
 
 export type Status = 'ready' | 'working' | 'done' | 'error';
@@ -19,6 +20,8 @@ export interface Item {
   thumb?: string;
   /** where this photo is cropped, when an exact size changes its shape */
   focus?: { x: number; y: number };
+  /** hidden details found in this file (Clean tool) */
+  findings?: Finding[];
 }
 
 export function FileIcon({ file, thumb }: { file: File; thumb?: string }) {
@@ -43,7 +46,9 @@ export function FileRow({
   onRemove,
   onDownload,
   convert,
+  outLabel = 'Word file',
   onCrop,
+  onMove,
 }: {
   item: Item;
   stale: boolean;
@@ -51,8 +56,12 @@ export function FileRow({
   onDownload: () => void;
   /** conversion rows show the new file type instead of a size saving */
   convert?: boolean;
+  /** what the result is called in conversion rows */
+  outLabel?: string;
   /** shown for photos that will be cropped */
   onCrop?: () => void;
+  /** when set, the row can be moved up or down (`first` / `last` disable the matching arrow) */
+  onMove?: { up: (() => void) | null; down: (() => void) | null };
 }) {
   const { file, status, result } = item;
   const unchanged = !!result && result.blob === file;
@@ -70,7 +79,7 @@ export function FileRow({
         <div className="file-meta">
           {done && convert ? (
             <>
-              <span>Word file ·</span>
+              <span>{outLabel} ·</span>
               <strong>{formatBytes(result.blob.size)}</strong>
               <span className="badge good">Ready</span>
             </>
@@ -100,6 +109,20 @@ export function FileRow({
             <Crop size={13} /> {item.focus ? 'Change crop' : 'Adjust crop'}
           </button>
         )}
+        {item.findings && status !== 'done' && (
+          <div className="found">
+            {item.findings.length === 0 ? (
+              <span className="found-none">No hidden details found</span>
+            ) : (
+              item.findings.map((f) => (
+                <div key={f.label} className="found-row">
+                  <span>{f.label}</span>
+                  <span title={f.value}>{f.value}</span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
         {status === 'working' && (
           <div className="progress" aria-hidden>
             <div style={{ width: `${Math.round(item.progress * 100)}%` }} />
@@ -118,6 +141,16 @@ export function FileRow({
           <button type="button" className="btn dl" onClick={onDownload}>
             <Download size={14} /> Download
           </button>
+        )}
+        {onMove && (
+          <span className="mv">
+            <button type="button" className="icon-btn" disabled={!onMove.up || status === 'working'} onClick={onMove.up ?? undefined} aria-label={`Move ${file.name} up`} title="Move up">
+              <ArrowUp size={15} />
+            </button>
+            <button type="button" className="icon-btn" disabled={!onMove.down || status === 'working'} onClick={onMove.down ?? undefined} aria-label={`Move ${file.name} down`} title="Move down">
+              <ArrowDown size={15} />
+            </button>
+          </span>
         )}
         <button type="button" className="icon-btn rm" onClick={onRemove} disabled={status === 'working'} aria-label={`Remove ${file.name}`} title="Remove">
           <X size={15} />
